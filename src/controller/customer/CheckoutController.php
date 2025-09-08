@@ -9,6 +9,8 @@ use App\dto\CartDetail;
 use App\mapper\impl\ProductDetailMapper;
 use App\mapper\impl\ProductMapper;
 use Exception;
+use GuzzleHttp\Client;
+use GuzzleHttp\Exception\GuzzleException;
 use Latte\Engine;
 
 class CheckoutController extends BaseController
@@ -66,7 +68,6 @@ class CheckoutController extends BaseController
             $paymentId = $this->updateProductInventory($products, $grandTotal);
 
 
-
             $this->callKhalti($paymentId);
 
             if (isset($_SESSION['cart'])) {
@@ -77,6 +78,21 @@ class CheckoutController extends BaseController
             error_log($e->getMessage());
             $this->redirect("500");
         }
+    }
+
+    public function updateProductInventory(array $products, float|int $grandTotal): int
+    {
+        foreach ($products as $product) {
+            $this->database->query("UPDATE products SET status='SOLD' WHERE id=%d", [$product->getId()]);
+        }
+
+        $paymentId = $this->database->queryWithId("INSERT into payments(total_cost,user_id) VALUES(%d,%d)", [$grandTotal, $_SESSION['user']->getId()]);
+
+        foreach ($products as $product) {
+            $this->database->query("INSERT INTO payment_details(product_id, payment_id) VALUES(%d,%d)", [$product->getId(), $paymentId]);
+        }
+
+        return $paymentId;
     }
 
     public function callKhalti($paymentId): void
@@ -117,18 +133,31 @@ class CheckoutController extends BaseController
             $salesProduct = [
                 'identity' => $product->id,
                 'name' => $product->title,
-                'total_price' => $product->totalAmount*100,
-                'unit_price' => $product->totalAmount*100,
+                'total_price' => $product->totalAmount * 100,
+                'unit_price' => $product->totalAmount * 100,
                 'quantity' => $product->quantity
             ];
             array_push($products, $salesProduct);
         }
+        $response = $this->sendRequest($grandTotal, $paymentId, $customerDetail, $products);
 
+        if ($response && isset($response['payment_url'])) {
+            header("Location: " . $response['payment_url']);
+            $_SESSION['cart'] = [];
+            exit;
+        } else {
+            echo "Payment initiation failed. Please try again.";
+        }
+    }
+
+    public function sendRequest(float|int $grandTotal, string|int $paymentId, array $customerDetail, array $products): ?array
+    {
+        $client = new Client();
 
         $request = [
             "return_url" => "http://127.0.0.1:9900/success",
             "website_url" => "http://127.0.0.1:9900",
-            "amount" => $grandTotal*100,
+            "amount" => $grandTotal * 100,
             "purchase_order_id" => "TXN-" . $paymentId,
             "purchase_order_name" => "PRODUCT_SALES",
             "customer_info" => $customerDetail,
@@ -137,44 +166,30 @@ class CheckoutController extends BaseController
             "merchant_extra" => ""
         ];
 
-        error_log(json_encode($request));
+        try {
+            $khaltiKey = $_ENV['KHALTI_KEY'] ?? null;
+            if (!$khaltiKey) {
+                throw new \RuntimeException("KHALTI_KEY not set in environment.");
+            }
 
-        curl_setopt_array($curl, array(
-            CURLOPT_URL => 'https://dev.khalti.com/api/v2/epayment/initiate/',
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_ENCODING => '',
-            CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 0,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-            CURLOPT_CUSTOMREQUEST => 'POST',
-            CURLOPT_POSTFIELDS => json_encode($request),
-            CURLOPT_HTTPHEADER => array(
-                'Authorization: Key 827c7b83575542b59dd35b943df6b415',
-                'Content-Type: application/json',
-            ),
-        ));
+            $response = $client->post('https://dev.khalti.com/api/v2/epayment/initiate/', [
+                'headers' => [
+                    'Authorization' => 'Key ' . $khaltiKey,
+                    'Content-Type' => 'application/json',
+                ],
+                'json' => $request, // Guzzle encodes automatically
+                'timeout' => 30,   // seconds
+                'verify' => false
+            ]);
 
-        $response = curl_exec($curl);
+            return json_decode($response->getBody()->getContents(), true);
 
-        $responseArray = json_decode($response, true);
-
-        header("Location: " . $responseArray["payment_url"]);
-
-        curl_close($curl);
-    }
-    public function updateProductInventory(array $products, float|int $grandTotal): int
-    {
-        foreach ($products as $product) {
-            $this->database->query("UPDATE products SET status='SOLD' WHERE id=%d", [$product->getId()]);
+        } catch (GuzzleException $e) {
+            error_log("Khalti Request Failed: " . $e->getMessage());
+            return null;
+        } catch (\Throwable $e) {
+            error_log("Unexpected Error: " . $e->getMessage());
+            return null;
         }
-
-        $paymentId = $this->database->queryWithId("INSERT into payments(total_cost,user_id) VALUES(%d,%d)", [$grandTotal, $_SESSION['user']->getId()]);
-
-        foreach ($products as $product) {
-            $this->database->query("INSERT INTO payment_details(product_id, payment_id) VALUES(%d,%d)", [$product->getId(), $paymentId]);
-        }
-
-        return $paymentId;
     }
 }

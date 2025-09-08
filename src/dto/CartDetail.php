@@ -3,30 +3,30 @@
 namespace App\dto;
 class CartDetail
 {
-    public int $id;
-    public string $title;
+    public int|null $id;
+    public string|null $title;
     public int $quantity;
     public int $totalQuantity;
     public int $totalAmount;
 
-    public function getId(): int
+    public function getId(): int|null
     {
         return $this->id;
     }
 
-    public function setId(int $id): void
+    public function setId(int|null $id): void
     {
         $this->id = $id;
     }
 
 
 
-    public function getTitle(): string
+    public function getTitle(): string|null
     {
         return $this->title;
     }
 
-    public function setTitle(string $title): void
+    public function setTitle(string|null $title): void
     {
         $this->title = $title;
     }

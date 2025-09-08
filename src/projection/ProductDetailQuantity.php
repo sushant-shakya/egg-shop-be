@@ -4,23 +4,23 @@ namespace App\projection;
 class ProductDetailQuantity
 {
     public int|null $id;
-    public string $title;
-    public string $description;
-    public string $distributor;
-    public int $price;
-    public int $quantity;
-    public string $imageUrl;
+    public string|null $title;
+    public string|null $description;
+    public string|null $distributor;
+    public int|null $price;
+    public int|null $quantity;
+    public string|null $imageUrl;
 
     /**
      * @param int|null $id
-     * @param string $title
-     * @param string $description
+     * @param string|null $title
+     * @param string|null $description
      * @param string $distributor
      * @param int $price
      * @param int $quantity
      * @param string $imageUrl
      */
-    public function __construct(?int $id, string $title, string $description, string $distributor, int $price, int $quantity, string $imageUrl)
+    public function __construct(?int $id, string|null $title, string|null $description, string|null $distributor, int|null $price, int|null $quantity, string|null $imageUrl)
     {
         $this->id = $id;
         $this->title = $title;
@@ -41,62 +41,62 @@ class ProductDetailQuantity
         $this->id = $id;
     }
 
-    public function getTitle(): string
+    public function getTitle(): string|null
     {
         return $this->title;
     }
 
-    public function setTitle(string $title): void
+    public function setTitle(string|null $title): void
     {
         $this->title = $title;
     }
 
-    public function getDescription(): string
+    public function getDescription(): string|null
     {
         return $this->description;
     }
 
-    public function setDescription(string $description): void
+    public function setDescription(string|null $description): void
     {
         $this->description = $description;
     }
 
-    public function getDistributor(): string
+    public function getDistributor(): string|null
     {
         return $this->distributor;
     }
 
-    public function setDistributor(string $distributor): void
+    public function setDistributor(string|null $distributor): void
     {
         $this->distributor = $distributor;
     }
 
-    public function getPrice(): int
+    public function getPrice(): int|null
     {
         return $this->price;
     }
 
-    public function setPrice(int $price): void
+    public function setPrice(int|null $price): void
     {
         $this->price = $price;
     }
 
-    public function getQuantity(): int
+    public function getQuantity(): int|null
     {
         return $this->quantity;
     }
 
-    public function setQuantity(int $quantity): void
+    public function setQuantity(int|null $quantity): void
     {
         $this->quantity = $quantity;
     }
 
-    public function getImageUrl(): string
+    public function getImageUrl(): string|null
     {
         return $this->imageUrl;
     }
 
-    public function setImageUrl(string $imageUrl): void
+    public function setImageUrl(string|null $imageUrl): void
     {
         $this->imageUrl = $imageUrl;
     }
